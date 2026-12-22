@@ -1,0 +1,11 @@
+{
+  "name": "playtape-fakechrome",
+  "private": true,
+  "type": "module",
+  "description": "A stand-in for Chrome, used only by playtape's tests.",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "jsdom": "^31.3.0",
+    "ws": "^8.23.4"
+  }
+}

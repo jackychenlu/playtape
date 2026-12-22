@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<body style="margin:0;background:#000">
+<canvas id="c" style="display:block" width="64" height="48"></canvas>
+<script>
+  // Every way a game can tell the time, written down so the test can read it.
+  window.seen = { raf: [], timers: [], keys: [], mouse: [], random: [Math.random(), Math.random()], start: Date.now() };
+  setTimeout(() => seen.timers.push('late ' + performance.now()), 70);
+  setTimeout(() => seen.timers.push('early ' + performance.now()), 20);
+  const dead = setTimeout(() => seen.timers.push('cancelled'), 30);
+  clearTimeout(dead);
+  let n = 0;
+  const every = setInterval(() => { seen.timers.push('every ' + performance.now()); if (++n === 3) clearInterval(every); }, 40);
+  Promise.resolve().then(() => seen.timers.push('promise'));
+  addEventListener('keydown', (e) => seen.keys.push('+' + e.code + ' ' + e.key + ' ' + e.keyCode));
+  addEventListener('keyup', (e) => seen.keys.push('-' + e.code));
+  addEventListener('mousedown', (e) => seen.mouse.push([e.clientX, e.clientY, e.button].join()));
+  const ctx = document.getElementById('c').getContext('2d');
+  const draw = (t) => {
+    seen.raf.push(t);
+    ctx.fillStyle = 'rgb(' + Math.min(255, t) + ', 20, 200)';
+    ctx.fillRect(0, 0, 64, 48);
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+</script>
