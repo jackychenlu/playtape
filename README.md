@@ -170,3 +170,7 @@ Tests that need `ffmpeg`, `Xvfb` or a browser are skipped when it is missing.
 Without a browser, `npm ci` in `internal/web/fakechrome` installs a small
 stand-in for it. The stand-in has no layout, CSS or WebGL, so it does not prove
 that a game records well in Chrome.
+
+## License
+
+[MIT](LICENSE). `examples/phaser` includes a copy of Phaser under its own MIT license, see `PHASER-LICENSE.md` there.
