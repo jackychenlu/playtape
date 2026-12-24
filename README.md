@@ -38,6 +38,7 @@ This is a first version. What has and has not been tried:
 |---|---|
 | LÖVE 11.5, Godot 3.5, Ebitengine 2 | Recorded on Ubuntu 24.04, software rendering |
 | Phaser 4 | Recorded in a **simulated browser** (jsdom, 2D canvas). Not yet in real Chrome |
+| Captions, fast forward, slow motion | The Ebitengine and Phaser examples, the second one in the simulated browser |
 | WebGL, CSS animations, `Set Clock real`, `Set Isolated on` | Written, not yet tried in a real browser |
 | Godot 4, Unity, Unreal, SDL and others | Not tried |
 | Windows and macOS | Native games do not work there. Web games are untested |
