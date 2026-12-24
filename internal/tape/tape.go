@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -32,6 +33,8 @@ const (
 	Screenshot Kind = "Screenshot"
 	Hide       Kind = "Hide"
 	Show       Kind = "Show"
+	Speed      Kind = "Speed"
+	Caption    Kind = "Caption"
 )
 
 // Step is one action, in the order it is played.
@@ -39,7 +42,9 @@ type Step struct {
 	Line   int
 	Kind   Kind
 	Key    string        // canonical key name, for key commands
-	Text   string        // Type text, or the Screenshot path
+	Text   string        // Type text, Caption text ("" clears it), or the Screenshot path
+	Top    bool          // Caption goes at the top instead of the bottom
+	Pct    int           // Speed: how fast the recording plays, 100 is normal
 	Button string        // left, middle or right
 	X, Y   int           // target, for mouse commands and WaitColor
 	X2, Y2 int           // Drag end
@@ -67,8 +72,20 @@ type Script struct {
 	PressTime     time.Duration
 	TypeDelay     time.Duration
 	Timeout       time.Duration // how long to wait for the game to appear
+	CaptionFont   string        // "" picks a plain font
+	CaptionSize   int           // 0 fits the picture
 
 	Steps []Step
+}
+
+// HasCaptions reports whether the script writes anything on the picture.
+func (s *Script) HasCaptions() bool {
+	for _, st := range s.Steps {
+		if st.Kind == Caption && st.Text != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // Error is a problem in a script, tied to the line it is on.
@@ -267,8 +284,17 @@ func (s *Script) set(name, v string) error {
 		s.TypeDelay, err = parseDur(v)
 	case "Timeout":
 		s.Timeout, err = parseDur(v)
+	case "CaptionFont":
+		if v == "" || strings.ContainsAny(v, ",\\{}") {
+			return fmt.Errorf("CaptionFont must be one font name, like \"Noto Sans TC\", not %q", v)
+		}
+		s.CaptionFont = v
+	case "CaptionSize":
+		s.CaptionSize, err = num(8, 400)
+	case "Speed", "Caption":
+		err = fmt.Errorf("%s is a command of its own; write it without Set", name)
 	default:
-		err = fmt.Errorf("unknown setting %q; try Size, FPS, GifFPS, GifWidth, Seed, Clock, Cursor, PressTime, TypeDelay, Timeout or Isolated", name)
+		err = fmt.Errorf("unknown setting %q; try Size, FPS, GifFPS, GifWidth, Seed, Clock, Cursor, PressTime, TypeDelay, Timeout, Isolated, CaptionFont or CaptionSize", name)
 	}
 	return err
 }
@@ -409,10 +435,35 @@ func parseStep(k Kind, a []string) (Step, error) {
 		if len(a) != 0 {
 			return st, fmt.Errorf("%s takes no value", k)
 		}
+	case Speed:
+		if len(a) != 1 {
+			return st, usage("Speed 4x")
+		}
+		st.Pct, err = parseSpeed(a[0])
+	case Caption:
+		if len(a) == 2 && (a[1] == "top" || a[1] == "bottom") {
+			st.Top = a[1] == "top"
+			a = a[:1]
+		}
+		if len(a) != 1 {
+			return st, usage(`Caption "Dodge the moths" top, or Caption off`)
+		}
+		if a[0] != "off" {
+			st.Text = strings.TrimSpace(strings.ReplaceAll(a[0], `\n`, "\n"))
+		}
 	default:
 		return st, fmt.Errorf("unknown command %q", k)
 	}
 	return st, err
+}
+
+// parseSpeed reads 4x, 4 or 0.5x as a percentage.
+func parseSpeed(v string) (int, error) {
+	f, err := strconv.ParseFloat(strings.TrimSuffix(v, "x"), 64)
+	if err != nil || !(f >= 0.1 && f <= 20) {
+		return 0, fmt.Errorf("Speed must be from 0.1x to 20x, not %q", v)
+	}
+	return int(math.Round(f * 100)), nil
 }
 
 func parseColor(v string) ([3]uint8, error) {

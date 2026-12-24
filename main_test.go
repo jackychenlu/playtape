@@ -90,6 +90,16 @@ func TestLengthIsRight(t *testing.T) {
 	}
 }
 
+func TestSpeedAndCaption(t *testing.T) {
+	dir, err := play(t, "Output a.mp4\nSet FPS 20\nSpeed 2x\nWait 400ms\nHold a 600ms\nCaption \"Slow now\"\nSpeed 0.5x\nHold a 500ms", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := probe(t, filepath.Join(dir, "a.mp4"), "nb_read_frames"); got != "30" {
+		t.Errorf("1s at 2x and 0.5s at 0.5x should be 1.5s, 30 frames, got %s", got)
+	}
+}
+
 func TestStillRecordingFailsWhenStrict(t *testing.T) {
 	_, err := play(t, "Output a.gif\nWait 500ms", true)
 	if err == nil || !strings.Contains(err.Error(), "same picture") {

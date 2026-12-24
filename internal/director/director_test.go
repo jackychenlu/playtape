@@ -13,15 +13,16 @@ import (
 
 // toy is a game whose only pixel gets brighter every step.
 type toy struct {
-	t    time.Duration
-	log  []string
-	dead bool
+	t, longest time.Duration
+	log        []string
+	dead       bool
 }
 
 func (g *toy) Size() (int, int) { return 32, 32 }
 func (g *toy) Realtime() bool   { return false }
 func (g *toy) Step(_ context.Context, d time.Duration) error {
 	g.t += d
+	g.longest = max(g.longest, d)
 	return nil
 }
 func (g *toy) note(f string, a ...any) error {
@@ -86,6 +87,49 @@ func TestHide(t *testing.T) {
 	_, n, err := play(t, g, "Hide\nWait 1s\nShow\nWait 300ms")
 	if err != nil || n != 3 || g.t != 1300*time.Millisecond {
 		t.Errorf("wrote %d frames, game ran %s, %v", n, g.t, err)
+	}
+}
+
+func TestSpeed(t *testing.T) {
+	g := &toy{}
+	res, n, err := play(t, g, "Wait 200ms\nSpeed 4x\nPress a\nWait 1900ms\nSpeed 0.5x\nWait 500ms\nSpeed 1x\nWait 300ms")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 2 normal, 20 steps with every 4th kept, 10 half steps, 3 normal.
+	if n != 2+5+10+3 || res.Frames != n || g.t != 3*time.Second {
+		t.Errorf("wrote %d frames, game ran %s", n, g.t)
+	}
+	// The key is held for as long as the game thinks it is.
+	if got := strings.Join(g.log, "|"); got != "200ms a true|300ms a false" {
+		t.Errorf("got %s", got)
+	}
+	if g.longest > 100*time.Millisecond {
+		t.Errorf("the game was asked to jump %s at once", g.longest)
+	}
+}
+
+func TestCaptions(t *testing.T) {
+	res, _, err := play(t, &toy{}, `Wait 100ms
+Caption one top
+Wait 300ms
+Caption two
+Hide
+Wait 1s
+Show
+Speed 2x
+Wait 400ms
+Caption never
+Caption off
+Wait 200ms
+Caption end
+Wait 200ms`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []media.Caption{{Text: "one", Top: true, From: 1, To: 4}, {Text: "two", From: 4, To: 6}, {Text: "end", From: 7, To: 8}}
+	if fmt.Sprint(res.Captions) != fmt.Sprint(want) {
+		t.Errorf("got  %v\nwant %v", res.Captions, want)
 	}
 }
 

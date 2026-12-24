@@ -38,6 +38,7 @@ This is a first version. What has and has not been tried:
 |---|---|
 | LÖVE 11.5, Godot 3.5, Ebitengine 2 | Recorded on Ubuntu 24.04, software rendering |
 | Phaser 4 | Recorded in a **simulated browser** (jsdom, 2D canvas). Not yet in real Chrome |
+| Captions, fast forward, slow motion | The Ebitengine and Phaser examples, the second one in the simulated browser |
 | WebGL, CSS animations, `Set Clock real`, `Set Isolated on` | Written, not yet tried in a real browser |
 | Godot 4, Unity, Unreal, SDL and others | Not tried |
 | Windows and macOS | Native games do not work there. Web games are untested |
@@ -106,9 +107,20 @@ Keys: letters, digits, punctuation, `Space` `Enter` `Escape` `Tab` `Backspace`
 
 | Command | |
 |---|---|
+| `Caption "Dodge the moths"` | Write on the picture until the next `Caption`. Add `top` to put it at the top, and `\n` for a new line |
+| `Caption off` | Take the text away |
+| `Speed 4x` / `Speed 0.5x` | Fast forward or slow motion from here on, 0.1x to 20x. `Speed 1x` goes back |
 | `Hide` / `Show` | Stop and resume recording. The game keeps running |
 | `Screenshot title.png` | Save one picture |
 | `WaitColor 630 8 #1f2b29 20s` | Wait until a pixel has this color. Good for skipping logos and loading screens |
+
+`Speed` changes the recording, not the game: `Hold Right 2s` still holds the key
+for two seconds of the game, and takes half a second in a clip at `4x`. Slow
+motion of a web game has real in-between frames. A native game has to be captured
+faster instead, so on a slow machine it repeats frames.
+
+Captions are drawn by ffmpeg, which needs libass for that; `playtape doctor` says
+whether yours has it. They are not on `Screenshot` pictures.
 
 **Settings**
 
@@ -120,6 +132,8 @@ Keys: letters, digits, punctuation, `Space` `Enter` `Escape` `Tab` `Backspace`
 | `Set GifWidth 480` | same as the recording | Makes smaller GIFs |
 | `Set Seed 7` | 1 | See below |
 | `Set Cursor on` | off | Draw a mouse arrow |
+| `Set CaptionSize 32` | fits the picture | Height of a line in pixels |
+| `Set CaptionFont "Noto Sans TC"` | a plain font | A font installed on this computer |
 | `Set PressTime 80ms` | 80ms | How long `Press` and `Click` hold |
 | `Set TypeDelay 60ms` | 60ms | Time per character |
 | `Set Timeout 30s` | 30s | How long to wait for the game to appear |
