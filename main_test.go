@@ -91,7 +91,7 @@ func TestLengthIsRight(t *testing.T) {
 }
 
 func TestSpeedAndCaption(t *testing.T) {
-	dir, err := play(t, "Output a.mp4\nSet FPS 20\nSpeed 2x\nHold a 1s\nCaption \"Slow now\"\nSpeed 0.5x\nHold a 500ms", true)
+	dir, err := play(t, "Output a.mp4\nSet FPS 20\nSpeed 2x\nWait 400ms\nHold a 600ms\nCaption \"Slow now\"\nSpeed 0.5x\nHold a 500ms", true)
 	if err != nil {
 		t.Fatal(err)
 	}
