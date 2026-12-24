@@ -109,6 +109,20 @@ func TestSpeed(t *testing.T) {
 	}
 }
 
+func TestSpeedAfterPartOfAFrame(t *testing.T) {
+	g := &toy{}
+	// 90 of 100 ms have passed: nine tenths of a step, also of a short one.
+	_, n, err := play(t, g, "Wait 90ms\nSpeed 0.1x\nWait 500us")
+	if err != nil || n != 0 || g.t != 0 {
+		t.Errorf("wrote %d frames, game ran %s, %v", n, g.t, err)
+	}
+	g = &toy{}
+	_, n, err = play(t, g, "Wait 90ms\nSpeed 0.1x\nWait 1ms\nWait 10ms")
+	if err != nil || n != 2 || g.t != 20*time.Millisecond {
+		t.Errorf("wrote %d frames, game ran %s, %v", n, g.t, err)
+	}
+}
+
 func TestCaptions(t *testing.T) {
 	res, _, err := play(t, &toy{}, `Wait 100ms
 Caption one top
