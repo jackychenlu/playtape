@@ -205,7 +205,11 @@ func (d *director) step(st tape.Step) error {
 		d.visible = true
 		return nil
 	case tape.Speed:
+		// Time that did not fill a step yet fills the same share of a new one.
+		// Kept as it is, it could be worth several of the shorter steps at once.
+		left, old := d.t-d.due(d.ticks), d.frame()
 		d.base, d.ticks, d.pct = d.due(d.ticks), 0, st.Pct
+		d.t = d.base + left*d.frame()/old
 		return nil
 	case tape.Caption:
 		d.setCaption(st)
