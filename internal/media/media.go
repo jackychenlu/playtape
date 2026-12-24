@@ -119,6 +119,7 @@ type Master struct {
 	stderr *bytes.Buffer
 	w, h   int
 	Frames int
+	ass    string // caption file next to path, "" without captions
 }
 
 // NewMaster starts a recording inside dir.
@@ -160,8 +161,22 @@ func (m *Master) Close() error {
 	return nil
 }
 
+// filter puts the captions, if any, in front of a filter chain.
+func (m *Master) filter(chain string) string {
+	if m.ass == "" {
+		return chain
+	}
+	return "ass=" + m.ass + "," + chain
+}
+
 // Export writes one output file. The format comes from its extension.
 func (m *Master) Export(ctx context.Context, path string, gifFPS, gifWidth int) error {
+	// ffmpeg runs in the recording's folder, so that the caption file has a
+	// name without characters that mean something to a filter.
+	path, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -175,16 +190,17 @@ func (m *Master) Export(ctx context.Context, path string, gifFPS, gifWidth int) 
 		if gifWidth > 0 && gifWidth != m.w {
 			scale = fmt.Sprintf(",scale=%d:-1:flags=lanczos", gifWidth)
 		}
-		args = []string{"-vf", fmt.Sprintf("fps=%d%s,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle", gifFPS, scale), "-loop", "0"}
+		args = []string{"-vf", m.filter(fmt.Sprintf("fps=%d%s,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle", gifFPS, scale)), "-loop", "0"}
 	case ".mp4":
-		args = append([]string{"-vf", yuv, "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-movflags", "+faststart"}, tags...)
+		args = append([]string{"-vf", m.filter(yuv), "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-movflags", "+faststart"}, tags...)
 	case ".webm":
-		args = append([]string{"-vf", yuv, "-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-row-mt", "1", "-cpu-used", "2"}, tags...)
+		args = append([]string{"-vf", m.filter(yuv), "-c:v", "libvpx-vp9", "-crf", "30", "-b:v", "0", "-row-mt", "1", "-cpu-used", "2"}, tags...)
 	default:
 		return fmt.Errorf("cannot write %s: use .gif, .mp4 or .webm", path)
 	}
 	all := append([]string{"-hide_banner", "-loglevel", "error", "-y", "-i", m.path, "-an", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact"}, args...)
 	cmd := exec.CommandContext(ctx, FFmpeg(), append(all, path)...)
+	cmd.Dir = filepath.Dir(m.path)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

@@ -43,6 +43,7 @@ type Result struct {
 	Repeated int  // written by repeating the last one, because capture was late
 	Moved    bool // at least two written frames differ
 	Shots    []string
+	Captions []media.Caption
 }
 
 type director struct {
@@ -52,12 +53,20 @@ type director struct {
 	out     Sink
 	shotDir string
 
-	frame   time.Duration // length of one frame
-	t       time.Duration // how far the script has got
-	ticks   int           // frames played, shown or hidden
+	t time.Duration // how far the script has got, in the game's time
+
+	// The part of the script since the last Speed. The game never takes bigger
+	// steps than one frame, because a big jump could change what happens in it.
+	// Fast parts play every frame and keep some; slow parts take small steps.
+	pct     int           // playing speed in percent
+	base    time.Duration // when this part began
+	ticks   int           // steps the game took in it, shown or hidden
 	start   time.Time
 	visible bool
 	mx, my  int
+
+	caption tape.Step // what is written on the picture now, Text "" for nothing
+	since   int       // the frame it appeared on
 
 	first *media.Frame
 	last  *media.Frame
@@ -68,7 +77,7 @@ type director struct {
 // relative to. out may be nil when the script only takes screenshots.
 func Play(ctx context.Context, s *tape.Script, p Player, out Sink, shotDir string) (Result, error) {
 	d := &director{ctx: ctx, s: s, p: p, out: out, shotDir: shotDir,
-		frame: time.Second / time.Duration(s.FPS), visible: true}
+		pct: 100, visible: true}
 	w, h := p.Size()
 	d.mx, d.my = w/2, h/2
 	for _, st := range s.Steps {
@@ -88,7 +97,29 @@ func Play(ctx context.Context, s *tape.Script, p Player, out Sink, shotDir strin
 			return d.res, fmt.Errorf("line %d (%s): %w", st.Line, st.Kind, err)
 		}
 	}
+	d.setCaption(tape.Step{})
 	return d.res, nil
+}
+
+// due is when step n of this part ends, in the game's time.
+func (d *director) due(n int) time.Duration {
+	return d.base + time.Duration(n)*time.Second*time.Duration(min(d.pct, 100))/time.Duration(100*d.s.FPS)
+}
+
+// frame is how long one step of the game is now.
+func (d *director) frame() time.Duration { return d.due(1) - d.base }
+
+// kept reports whether step n of this part goes into the recording.
+func (d *director) kept(n int) bool {
+	return d.pct <= 100 || n*100/d.pct > (n-1)*100/d.pct
+}
+
+func (d *director) setCaption(st tape.Step) {
+	if d.caption.Text != "" && d.res.Frames > d.since {
+		d.res.Captions = append(d.res.Captions, media.Caption{
+			Text: d.caption.Text, Top: d.caption.Top, From: d.since, To: d.res.Frames})
+	}
+	d.caption, d.since = st, d.res.Frames
 }
 
 func (d *director) step(st tape.Step) error {
@@ -144,7 +175,7 @@ func (d *director) step(st tape.Step) error {
 		if err := d.p.Button(st.Button, true); err != nil {
 			return err
 		}
-		if err := d.wait(d.frame); err != nil {
+		if err := d.wait(d.frame()); err != nil {
 			return err
 		}
 		if err := d.move(st.X2, st.Y2, st.Dur); err != nil {
@@ -173,6 +204,12 @@ func (d *director) step(st tape.Step) error {
 	case tape.Show:
 		d.visible = true
 		return nil
+	case tape.Speed:
+		d.base, d.ticks, d.pct = d.due(d.ticks), 0, st.Pct
+		return nil
+	case tape.Caption:
+		d.setCaption(st)
+		return nil
 	}
 	return fmt.Errorf("playtape bug: no code for this command")
 }
@@ -190,8 +227,8 @@ func (d *director) hold(key string, dur time.Duration) error {
 func (d *director) move(x, y int, dur time.Duration) error {
 	x0, y0 := d.mx, d.my
 	begin, end := d.t, d.t+dur
-	for dur > 0 && d.t+d.frame < end {
-		if err := d.wait(d.frame); err != nil {
+	for dur > 0 && d.t+d.frame() < end {
+		if err := d.wait(d.frame()); err != nil {
 			return err
 		}
 		k := float64(d.t-begin) / float64(dur)
@@ -215,7 +252,7 @@ func (d *director) mouse(x, y int) error {
 // than a frame is carried over, so many short waits add up correctly.
 func (d *director) wait(dur time.Duration) error {
 	d.t += dur
-	for time.Duration(d.ticks+1)*time.Second/time.Duration(d.s.FPS) <= d.t {
+	for d.due(d.ticks+1) <= d.t {
 		if _, err := d.tick(false); err != nil {
 			return err
 		}
@@ -226,7 +263,7 @@ func (d *director) wait(dur time.Duration) error {
 func (d *director) waitColor(st tape.Step) error {
 	var seen [3]uint8
 	for end := d.t + st.Dur; d.t < end; {
-		d.t = max(d.t, time.Duration(d.ticks+1)*time.Second/time.Duration(d.s.FPS))
+		d.t = max(d.t, d.due(d.ticks+1))
 		f, err := d.tick(true)
 		if err != nil {
 			return err
@@ -249,16 +286,17 @@ func near(a, b [3]uint8) bool {
 	return true
 }
 
-// tick plays one frame, and captures it if it is visible or look is set.
+// tick plays one step, and captures it if it is recorded or look is set.
 func (d *director) tick(look bool) (*media.Frame, error) {
 	if err := d.ctx.Err(); err != nil {
 		return nil, err
 	}
+	step := d.frame()
 	d.ticks++
+	record := d.visible && d.kept(d.ticks)
 	if d.p.Realtime() {
-		due := d.start.Add(time.Duration(d.ticks) * time.Second / time.Duration(d.s.FPS))
-		late := time.Since(due)
-		if late > d.frame && d.visible && d.last != nil && !look {
+		late := time.Since(d.start.Add(d.due(d.ticks)))
+		if late > step && record && d.last != nil && !look {
 			// Too slow to capture this one. Repeat the last picture, so the
 			// recording still plays at the right speed.
 			d.res.Repeated++
@@ -271,20 +309,20 @@ func (d *director) tick(look bool) (*media.Frame, error) {
 				return nil, d.ctx.Err()
 			}
 		}
-	} else if err := d.p.Step(d.ctx, d.frame); err != nil {
+	} else if err := d.p.Step(d.ctx, step); err != nil {
 		return nil, err
 	}
 	if err := d.p.Alive(); err != nil {
 		return nil, err
 	}
-	if !d.visible && !look {
+	if !record && !look {
 		return nil, nil
 	}
 	f, err := d.p.Grab(d.ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !d.visible {
+	if !record {
 		return f, nil
 	}
 	shown := f

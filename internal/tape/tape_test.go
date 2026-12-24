@@ -28,6 +28,9 @@ Hold right 1.5s
 WaitColor 10 20 #FFcc00 2s
 Click 5 6 right
 Type "Hi # there"
+Speed 2.5x
+Caption "跳過去\n# now" top
+Caption off
 `)
 	if s.Run != `love ./my "game"` || s.FPS != 60 || s.Seed != 7 || s.GifFPS != 25 {
 		t.Errorf("settings: %+v", s)
@@ -41,6 +44,9 @@ Type "Hi # there"
 		{Line: 9, Kind: WaitColor, X: 10, Y: 20, Color: [3]uint8{255, 204, 0}, Dur: 2 * time.Second},
 		{Line: 10, Kind: Click, X: 5, Y: 6, HasPos: true, Button: "right"},
 		{Line: 11, Kind: Type, Text: "Hi # there"},
+		{Line: 12, Kind: Speed, Pct: 250},
+		{Line: 13, Kind: Caption, Text: "跳過去\n# now", Top: true},
+		{Line: 14, Kind: Caption},
 	}
 	if len(s.Steps) != len(want) {
 		t.Fatalf("got %d steps, want %d", len(s.Steps), len(want))
@@ -69,16 +75,21 @@ func TestRepeatNests(t *testing.T) {
 func TestErrorsNameTheLine(t *testing.T) {
 	const ok = "Web a.html\nOutput a.gif\n"
 	for src, want := range map[string]string{
-		ok + "Jump 3":            `t.tape:3: unknown command "Jump"`,
-		ok + "Press Banana":      `t.tape:3: unknown key "Banana"`,
-		ok + "Wait 5":            "t.tape:3: \"5\" is not a duration",
-		ok + "Set Size 641x360":  "even width",
-		ok + "Set Speed 3":       "unknown setting",
-		ok + "Repeat 2\nPress a": "t.tape:3: Repeat without an End",
-		ok + "End":               "End without a Repeat",
-		ok + `Type "x`:           "not closed",
-		ok + `Type "é"`:          "US-keyboard",
-		ok + "Click 1 2 3 4":     "write it like",
+		ok + "Jump 3":                `t.tape:3: unknown command "Jump"`,
+		ok + "Press Banana":          `t.tape:3: unknown key "Banana"`,
+		ok + "Wait 5":                "t.tape:3: \"5\" is not a duration",
+		ok + "Set Size 641x360":      "even width",
+		ok + "Set Loop 3":            "unknown setting",
+		ok + "Set Speed 3":           "without Set",
+		ok + "Speed 0":               "from 0.1x to 20x",
+		ok + "Speed NaN":             "from 0.1x to 20x",
+		ok + "Caption a b":           "write it like",
+		ok + `Set CaptionFont "A,B"`: "one font name",
+		ok + "Repeat 2\nPress a":     "t.tape:3: Repeat without an End",
+		ok + "End":                   "End without a Repeat",
+		ok + `Type "x`:               "not closed",
+		ok + `Type "é"`:              "US-keyboard",
+		ok + "Click 1 2 3 4":         "write it like",
 		ok + "Repeat 99999\nPress a\nPress b\nEnd": "more than",
 		"Output a.gif\nPress a":                    "nothing to open",
 		"Web a.html\nPress a":                      "nothing to write",

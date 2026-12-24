@@ -99,6 +99,9 @@ func record(ctx context.Context, s *tape.Script, outDir string, strict bool) err
 		if _, err := exec.LookPath(media.FFmpeg()); err != nil {
 			return errors.New("playtape needs ffmpeg to write GIF and video files; install it, or set PLAYTAPE_FFMPEG to its path")
 		}
+		if s.HasCaptions() && !media.CanCaption(ctx) {
+			return errors.New("this ffmpeg cannot draw captions: it was built without libass; use another ffmpeg, or take the Caption lines out")
+		}
 	}
 	tmp, err := os.MkdirTemp("", "playtape-")
 	if err != nil {
@@ -154,6 +157,9 @@ func record(ctx context.Context, s *tape.Script, outDir string, strict bool) err
 		if res.Frames == 0 {
 			return errors.New("nothing was recorded: the script has no visible time; add a Wait, or a Show after Hide")
 		}
+		if err := master.SetCaptions(res.Captions, s.CaptionFont, s.CaptionSize); err != nil {
+			return err
+		}
 		for _, o := range s.Outputs {
 			path := o
 			if !filepath.IsAbs(path) {
@@ -206,6 +212,10 @@ func doctor() error {
 	}
 	ff, err := exec.LookPath(media.FFmpeg())
 	line("ffmpeg", ff, err)
+	if err == nil && !media.CanCaption(context.Background()) {
+		err = errors.New("this ffmpeg was built without libass")
+	}
+	line("captions", "ffmpeg with libass", err)
 	chrome, err := web.Find()
 	line("web games", chrome, err)
 	line("native games", "Xvfb", native.Check())
