@@ -1,8 +1,21 @@
-# playtape
+<div align="center">
 
-Write a short script, get a GIF and a video of your game.
+<h1>playtape 📼</h1>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/records-web%20games%20%C2%B7%20Linux%20games-b5402f?style=for-the-badge" alt="records: web games · Linux games">
+  <img src="https://img.shields.io/badge/writes-GIF%20%C2%B7%20MP4%20%C2%B7%20WebM%20%C2%B7%20PNG-1f2b29?style=for-the-badge" alt="writes: GIF · MP4 · WebM · PNG">
+  <img src="https://img.shields.io/badge/go-1.27.5%2B-00add8?style=for-the-badge" alt="go: 1.27.5+">
+  <img src="https://img.shields.io/badge/license-MIT-30363d?style=for-the-badge" alt="license: MIT">
+</p>
+
+Write a short script, get <b>a GIF and a video</b> of your game.
+
+<br>
 
 ![Moth Patrol, an Ebitengine example, recorded by playtape](docs/demo.gif)
+
+</div>
 
 The clip above is [`examples/ebitengine/demo.tape`](examples/ebitengine/demo.tape):
 
@@ -25,32 +38,36 @@ picture. When the game changes, run the script again instead of recording by
 hand. The idea comes from [vhs](https://github.com/charmbracelet/vhs), which
 does this for terminals.
 
-It plays two kinds of games:
+## Features 🎯
 
-- **Web games**, in headless Chrome or Chromium.
-- **Linux games with an X11 window**, from any engine, on a hidden display.
-
-## Status
-
-This is a first version. What has and has not been tried:
-
-| | |
-|---|---|
-| LÖVE 11.5, Godot 3.5, Ebitengine 2 | Recorded on Ubuntu 24.04, software rendering |
-| Phaser 4 | Recorded in a **simulated browser** (jsdom, 2D canvas). Not yet in real Chrome |
-| Captions, fast forward, slow motion | The Ebitengine and Phaser examples, the second one in the simulated browser |
-| WebGL, CSS animations, `Set Clock real`, `Set Isolated on` | Written, not yet tried in a real browser |
-| Godot 4, Unity, Unreal, SDL and others | Not tried |
-| Windows and macOS | Native games do not work there. Web games are untested |
+- [x] **Web games**, in headless Chrome or Chromium
+- [x] **Linux games with an X11 window**, from any engine, on a hidden display
+- [x] **Keys, mouse, typing and dragging**, one command per line
+- [x] **Captions, fast forward and slow motion**
+- [x] **Several outputs from one run:** GIF, MP4, WebM and single pictures
+- [x] **Waits for a color**, to skip logos and loading screens
+- [x] **Aims for the same web recording every time**, by replacing the page's clock and random numbers
+- [x] **`check` finds mistakes** in a script without opening the game
 
 Sound is not recorded.
 
-## Install
+## A web game 📺
 
-You need Go 1.27.5 or newer, `ffmpeg`, and:
+This is [`examples/phaser/demo.tape`](examples/phaser/demo.tape), a small Phaser 4 game, recorded in Chromium 158:
 
-- for web games, Chrome or Chromium
-- for native games, `Xvfb` (Debian and Ubuntu: `apt install xvfb`)
+![A small Phaser game where a yellow block jumps from platform to platform and collects berries](docs/phaser.gif)
+
+## Requirements 📦
+
+| You need | For |
+| :-- | :-- |
+| Go 1.27.5 or newer | Building playtape |
+| `ffmpeg` | Every recording. Captions need one with libass |
+| Chrome or Chromium | Web games |
+| `Xvfb` (Debian and Ubuntu: `apt install xvfb`) | Native games |
+| Linux | Native games. Web games on Windows and macOS are untested |
+
+## Quick start 🚀
 
 ```
 git clone https://github.com/jackychenlu/playtape
@@ -59,9 +76,17 @@ go build -o playtape .
 ./playtape doctor
 ```
 
-`doctor` lists what it found and what is missing.
+`doctor` lists what it found and what is missing:
 
-## Use
+![playtape doctor found ffmpeg, captions, a browser for web games and Xvfb for native games](docs/doctor.png)
+
+Then record your first clip. The result is written next to the script:
+
+```
+./playtape examples/phaser/demo.tape
+```
+
+## Use 🎮
 
 ```
 playtape demo.tape                 play the script, write its outputs
@@ -72,7 +97,21 @@ playtape -strict demo.tape         fail if nothing moved in the recording
 
 A `Run` line is a shell command, so only play tapes you trust.
 
-## Script
+## How it works 🧭
+
+```mermaid
+flowchart LR
+    T["demo.tape"] --> K{"Which kind<br>of game?"}
+    K -->|"Web"| B["Headless Chrome<br>with playtape's own clock"]
+    K -->|"Run"| X["Hidden X11 display<br>on real time"]
+    B --> F["One frame,<br>next key or move,<br>next frame"]
+    X --> R["Keys and mouse<br>while the screen<br>is captured"]
+    F --> M["ffmpeg<br>captions, speed"]
+    R --> M
+    M --> O["GIF, MP4, WebM"]
+```
+
+## Script 📜
 
 One command per line. `#` starts a comment. Paths are relative to the script.
 
@@ -140,7 +179,7 @@ whether yours has it. They are not on `Screenshot` pictures.
 | `Set Clock real` | virtual | Web only, see below |
 | `Set Isolated on` | off | Web only: the headers `SharedArrayBuffer` needs |
 
-## Will the same script give the same recording?
+## Will the same script give the same recording? 🔁
 
 **Web games: that is the goal.** playtape replaces the page's clock, timers,
 animation frames and `Math.random`, and moves the game one frame at a time. A
@@ -161,7 +200,20 @@ When capture falls behind, playtape repeats a frame to keep the speed right and
 tells you how many. Expect that at large sizes without a graphics card: a
 1280x720 test at 60 fps on a 4-core machine repeated 18 of 180 frames.
 
-## Examples
+## Status ✅
+
+This is a first version. What has and has not been tried:
+
+| | |
+|---|---|
+| LÖVE 11.5, Godot 3.5, Ebitengine 2 | Recorded on Ubuntu 24.04, software rendering |
+| Phaser 4 | Recorded in headless Chromium 158 on Linux (4.7 seconds, 142 frames), and in a simulated browser (jsdom, 2D canvas) for the tests |
+| Captions, fast forward, slow motion | The Ebitengine and Phaser examples, the second one in the simulated browser |
+| WebGL, CSS animations, `Set Clock real`, `Set Isolated on` | Written, not yet tried in a real browser |
+| Godot 4, Unity, Unreal, SDL and others | Not tried |
+| Windows and macOS | Native games do not work there. Web games are untested |
+
+## Examples 🧪
 
 All four games are written for this repository and drawn in code, with no
 outside art or sound. `examples/phaser` includes a copy of
@@ -174,7 +226,25 @@ outside art or sound. `examples/phaser` includes a copy of
 | `examples/godot3` | `apt install godot3` |
 | `examples/ebitengine` | Go and the X11 and OpenGL headers |
 
-## Tests
+## Questions 🤔
+
+### ❓ The recording is black, or nothing moves
+
+The game may still be loading. Add a `Wait`, or `WaitColor` with a pixel that is there once the game has started. `-strict` makes the run fail when nothing moved.
+
+### ❓ The clip stutters
+
+A native game that is too large for a computer without a graphics card makes playtape repeat frames, and it tells you how many. Use a smaller `Set Size` or a lower `Set FPS`.
+
+### ❓ The game behaves oddly in the recording
+
+It may not like the replaced clock. Try `Set Clock real`.
+
+### ❓ Is it safe to run someone else's tape?
+
+A `Run` line is a shell command, so only play tapes you trust.
+
+## Development 🛠️
 
 ```
 go test ./...
@@ -185,6 +255,6 @@ Without a browser, `npm ci` in `internal/web/fakechrome` installs a small
 stand-in for it. The stand-in has no layout, CSS or WebGL, so it does not prove
 that a game records well in Chrome.
 
-## License
+## License 📝
 
 [MIT](LICENSE). `examples/phaser` includes a copy of Phaser under its own MIT license, see `PHASER-LICENSE.md` there.
