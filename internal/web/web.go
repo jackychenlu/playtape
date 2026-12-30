@@ -216,6 +216,9 @@ func (g *Game) launch() (string, error) {
 		"--hide-scrollbars", "--force-color-profile=srgb", "--disable-background-timer-throttling",
 		"--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
 		"--autoplay-policy=no-user-gesture-required", "--enable-unsafe-swiftshader",
+		// Otherwise Chrome drops keys and clicks until the page has painted
+		// once, and a tape may press something right away.
+		"--allow-pre-commit-input",
 		fmt.Sprintf("--window-size=%d,%d", g.o.W, g.o.H)}
 	// Chrome refuses to sandbox itself as root, which is what most
 	// containers run as.
