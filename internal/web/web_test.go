@@ -110,14 +110,14 @@ func TestInput(t *testing.T) {
 	g := open(t, 1)
 	for _, err := range []error{
 		g.Key("Left", true), g.Key("Left", false), g.Char('A', true), g.Char('A', false),
-		g.Key("F5", true), g.Mouse(12, 34), g.Button("right", true),
+		g.Key("F2", true), g.Mouse(12, 34), g.Button("right", true), // not F5, which reloads the page in a real Chrome
 	} {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	s := read(t, g)
-	want := "+ArrowLeft ArrowLeft 37|-ArrowLeft|+ShiftLeft Shift 16|+KeyA A 65|-KeyA|-ShiftLeft|+F5 F5 116"
+	want := "+ArrowLeft ArrowLeft 37|-ArrowLeft|+ShiftLeft Shift 16|+KeyA A 65|-KeyA|-ShiftLeft|+F2 F2 113"
 	if got := strings.Join(s.Keys, "|"); got != want {
 		t.Errorf("keys\n got %s\nwant %s", got, want)
 	}
