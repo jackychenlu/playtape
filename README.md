@@ -63,30 +63,45 @@ This is [`examples/phaser/demo.tape`](examples/phaser/demo.tape), a small Phaser
 
 | You need | For |
 | :-- | :-- |
-| Go 1.27.5 or newer | Building playtape |
+| Windows 10 or newer, macOS 13 or newer, or Linux | Running playtape. Native games are for Linux only |
 | `ffmpeg` | Every recording. Captions need one with libass |
 | Chrome or Chromium | Web games |
 | `Xvfb` (Debian and Ubuntu: `apt install xvfb`) | Native games |
-| Linux | Native games. Web games on Windows and macOS are untested |
+| Go 1.27.5 or newer | Only for building playtape yourself |
 
 ## Quick start 🚀
 
-```
-git clone https://github.com/jackychenlu/playtape
-cd playtape
-go build -o playtape .
+Download the file for your computer from the [latest release](https://github.com/jackychenlu/playtape/releases/latest):
+
+| Computer | File |
+|---|---|
+| Linux, 64-bit Intel or AMD | `playtape-linux-x64.tar.gz` |
+| Windows, 64-bit | `playtape-windows-x64.zip` |
+| Mac with Apple silicon | `playtape-macos-arm64.tar.gz` |
+| Mac with an Intel processor | `playtape-macos-x64.tar.gz` |
+
+On Linux and macOS, in a terminal, here for Linux:
+
+```sh
+mkdir playtape && cd playtape
+curl -LO https://github.com/jackychenlu/playtape/releases/latest/download/playtape-linux-x64.tar.gz
+tar -xzf playtape-linux-x64.tar.gz
 ./playtape doctor
 ```
+
+On Windows, unpack the zip, open a terminal in that folder and run `.\playtape.exe doctor`. It has no window of its own, so a double-click does nothing useful. If your system warns about the file, see [the questions](#-windows-or-macos-warns-about-the-download).
 
 `doctor` lists what it found and what is missing:
 
 ![playtape doctor found ffmpeg, captions, a browser for web games and Xvfb for native games](docs/doctor.png)
 
-Then record your first clip. The result is written next to the script:
+Then record your first clip. The example is in the download, and the result is written next to the script:
 
 ```
 ./playtape examples/phaser/demo.tape
 ```
+
+To build it yourself instead: `git clone https://github.com/jackychenlu/playtape`, then `go build -o playtape .` in that folder.
 
 ## Use 🎮
 
@@ -213,7 +228,7 @@ This is a first version. What has and has not been tried:
 | Captions, fast forward, slow motion | The Ebitengine and Phaser examples, the second one in the simulated browser |
 | WebGL, CSS animations, `Set Clock real`, `Set Isolated on` | Written, not yet tried in a real browser |
 | Godot 4, Unity, Unreal, SDL and others | Not tried |
-| Windows and macOS | Native games do not work there. Web games are untested |
+| Windows and macOS | Native games do not work there. The Phaser example was recorded in real Chrome on Windows Server 2025, macOS on Apple silicon and macOS 15 on Intel, on GitHub's servers |
 
 ## Examples 🧪
 
@@ -229,6 +244,13 @@ outside art or sound. `examples/phaser` includes a copy of
 | `examples/ebitengine` | Go and the X11 and OpenGL headers |
 
 ## Questions 🤔
+
+### ❓ Windows or macOS warns about the download
+
+The files are not signed with a paid certificate, so the system does not know who made them. GitHub builds them from the code in this repository, and `SHA256SUMS.txt` in the release lists their checksums.
+
+- **Windows:** choose **More info**, then **Run anyway**. With [Smart App Control](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) turned on, Windows blocks unsigned programs and allows no exception for a single one.
+- **macOS:** this happens with files downloaded in a browser, not with `curl` as above. Try to open it once, then choose **Open Anyway** under **System Settings > Privacy & Security**.
 
 ### ❓ The recording is black, or nothing moves
 

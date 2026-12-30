@@ -34,7 +34,12 @@ jobs:
           case "$RUNNER_OS" in
             Linux) sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg xvfb ;;
             Windows) choco install ffmpeg -y --no-progress ;;
-            macOS) brew install ffmpeg ;;
+            # Not Homebrew: on Intel Macs its ffmpeg took more than 8 minutes
+            macOS)
+              python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install imageio-ffmpeg==0.8.2
+              mkdir "$RUNNER_TEMP/bin"
+              ln -s "$("$RUNNER_TEMP/venv/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/bin/ffmpeg"
+              echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH" ;;
           esac
       - name: Test
         if: runner.os == 'Linux'
@@ -77,7 +82,8 @@ jobs:
           ./playtape doctor
           ./playtape -strict examples/phaser/demo.tape
           cd examples/phaser && ls -l demo.gif demo.mp4 shot.png
-          test "$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 demo.mp4 | tr -d '\r')" -gt 100
+          # 142 frames, so more than 4 seconds
+          ffmpeg -hide_banner -i demo.mp4 -f null - 2>&1 | grep -E 'Duration: 00:00:0[4-9]'
           if [ "$RUNNER_OS" = Linux ]; then
             cd "$dir"
             printf '%s\n' 'Run ./testgame' 'Output native.gif' 'WaitColor 5 5 #0000ff' 'Hold a 500ms' 'Wait 500ms' > native.tape
