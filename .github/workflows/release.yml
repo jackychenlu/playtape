@@ -1,0 +1,108 @@
+name: release
+# A pull request only builds the downloads and tries them.
+# Pushing a tag such as v0.1.0 also puts them in a draft release. Nobody sees a draft until it is published by hand.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, name: linux-x64, goarch: amd64 }
+          - { os: windows-2025, name: windows-x64, goarch: amd64 }
+          - { os: macos-latest, name: macos-arm64, goarch: arm64 }
+          - { os: macos-latest, name: macos-x64, goarch: amd64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      NAME: playtape-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version-file: go.mod }
+      - name: Install ffmpeg, and Xvfb for native games
+        run: |
+          case "$RUNNER_OS" in
+            Linux) sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg xvfb ;;
+            Windows) choco install ffmpeg -y --no-progress ;;
+            macOS) brew install ffmpeg ;;
+          esac
+      - name: Test
+        if: runner.os == 'Linux'
+        run: go vet ./... && go test ./...
+      - name: Build
+        env:
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p pkg/examples files
+          go build -trimpath -ldflags "-s -w" -o pkg/ .
+          cp LICENSE pkg/LICENSE.txt
+          cp -r examples/phaser pkg/examples/
+          {
+            echo "playtape contains the following open source software."
+            printf '\n===== Go standard library\n\n'
+            cat "$(go env GOROOT)/LICENSE"
+            go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}|{{.Dir}}{{end}}{{end}}' . | sort -u |
+              while IFS='|' read -r module dir; do
+                [ -n "$module" ] || continue
+                printf '\n===== %s\n\n' "$module"
+                cat "${dir//\\//}"/LICENSE*
+              done
+          } > pkg/THIRD-PARTY-LICENSES.txt
+          grep '^=====' pkg/THIRD-PARTY-LICENSES.txt
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd pkg && 7z a "../files/$NAME.zip" .)
+          else
+            tar -czf "files/$NAME.tar.gz" -C pkg .
+          fi
+      # From here on only the finished download is used, away from the source.
+      - name: Try the download
+        run: |
+          dir="$RUNNER_TEMP/download" && mkdir "$dir"
+          if [ "$RUNNER_OS" = Windows ]; then 7z x "-o$dir" "files/$NAME.zip"; else tar -xzf "files/$NAME.tar.gz" -C "$dir"; fi
+          if [ "$RUNNER_OS" = Linux ]; then go build -o "$dir/testgame" ./internal/native/testgame; fi
+          cd "$dir" && ls -l
+          version="$(./playtape version | tr -d '\r')" && echo "$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then test "$version" = "playtape ${GITHUB_REF_NAME#v}"; fi
+          ./playtape doctor
+          ./playtape -strict examples/phaser/demo.tape
+          cd examples/phaser && ls -l demo.gif demo.mp4 shot.png
+          test "$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 demo.mp4 | tr -d '\r')" -gt 100
+          if [ "$RUNNER_OS" = Linux ]; then
+            cd "$dir"
+            printf '%s\n' 'Run ./testgame' 'Output native.gif' 'WaitColor 5 5 #0000ff' 'Hold a 500ms' 'Wait 500ms' > native.tape
+            ./playtape -strict native.tape
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.NAME }}
+          path: files/*
+          if-no-files-found: error
+  draft:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd files && sha256sum -- * > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag \
+            --title "playtape ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md

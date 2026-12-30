@@ -20,7 +20,7 @@ import (
 	"github.com/jackychenlu/playtape/internal/web"
 )
 
-var version = "0.1.0-dev"
+const version = "0.1.0"
 
 const usage = `playtape plays a short script against your game and records it.
 
